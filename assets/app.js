@@ -5,7 +5,7 @@
 // With no conference in the address the page asks which one. Access rules live in the
 // database (supabase/migrations/); this page only shows and sends.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, MAX_PDF_MB, MAX_ABSTRACT_WORDS, CONFERENCES } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, MAX_PDF_MB, MAX_ABSTRACT_WORDS, CONFERENCES, THEORY_SUBFIELDS } from './config.js';
 import { wireSignIn, wireSignOut } from './signin.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -130,6 +130,11 @@ function fillForm() {
   for (const k of ['title', 'presenter_name', 'presenter_affiliation', 'abstract']) {
     if (f[k]) f[k].value = mine[k] || '';
   }
+  if (PROG === 'Theory') {
+    const sel = $('f-subfield');
+    if (mine.subfield && ![...sel.options].some(o => o.value === mine.subfield)) sel.add(new Option(mine.subfield, mine.subfield));
+    sel.value = mine.subfield || '';
+  }
   (mine.coauthors || []).forEach(addCoauthor);
   updateCount();
 
@@ -173,6 +178,7 @@ function validate(f, pdf) {
                             ['presenter_affiliation', 'affiliation'], ['abstract', 'abstract']]) {
     if (!f[k].value.trim()) return `Please fill in the ${label}.`;
   }
+  if (PROG === 'Theory' && !f.subfield.value) return 'Please choose a subfield.';
   if (wordCount(f.abstract.value) > MAX_ABSTRACT_WORDS) return `The abstract is over ${MAX_ABSTRACT_WORDS} words. If it's an extended abstract, please upload it as the PDF and put a short summary here.`;
   for (const c of readCoauthors()) {
     if (!c.name) return 'Each coauthor needs a name.';
@@ -214,6 +220,7 @@ $('paper-form').addEventListener('submit', async e => {
     coauthors: readCoauthors(),
     abstract: f.abstract.value.trim(),
   };
+  if (PROG === 'Theory') row.subfield = f.subfield.value;
   if (newPath) row.pdf_path = newPath;
 
   const oldPath = mine?.pdf_path;
@@ -278,6 +285,10 @@ function showConference() {
     card.querySelector('h3').textContent = CONFERENCES[p].name;
   }
   if (!CONF) return;
+  if (PROG === 'Theory') {
+    $('f-subfield').append(...THEORY_SUBFIELDS.map(x => new Option(x, x)));
+    show('subfield-field');
+  }
   document.title = `Submit a Paper · ${CONF.name}`;
   $('conf-name').textContent = CONF.name;
   const o = Object.keys(CONFERENCES).find(p => p !== PROG), other = CONFERENCES[o];

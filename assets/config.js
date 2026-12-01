@@ -16,5 +16,24 @@ export const CONFERENCES = {
   Theory: { name: 'Midwest Economic Theory Conference',     field: 'economic theory',     path: 'theory' },
 };
 
+// Theory papers choose one of these on the Submit page (Theory organizers' list, Nov 30,
+// 2026). Edit freely: the database only checks that the value is short
+// (013_theory_subfield.sql), and a paper keeps a value that has since left the list.
+export const THEORY_SUBFIELDS = [
+  'Mechanism Design and Auctions',
+  'Information / Information Design',
+  'Game Theory',
+  'Decision Theory and Behavioral',
+  'Matching',
+  'Industrial Organization',
+  'Contracts',
+  'Bargaining and Contests',
+  'Networks',
+  'Learning',
+  'Political Economy',
+  'Social Choice',
+  'Other',
+];
+
 export const MAX_PDF_MB = 20;
 export const MAX_ABSTRACT_WORDS = 250;

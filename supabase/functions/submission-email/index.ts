@@ -143,6 +143,7 @@ async function handle(req: Request) {
   const rows: [string, string][] = [   // label, plain value (escaped for the HTML copy)
     ['Conference', confName(s.program)],
     ['Title', s.title],
+    ...(s.subfield ? [['Subfield', s.subfield] as [string, string]] : []),   // Theory papers (013)
     ['Presenting', presenter],
     ['Coauthors', coauthors.map(person).join('\n') || 'None'],
     ['Paper', s.pdf_path ? 'PDF uploaded' : 'No PDF yet'],

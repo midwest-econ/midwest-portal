@@ -13,6 +13,8 @@ const lower = s => (s || '').trim().toLowerCase();
 const reviewsOf = s => s.assignments.filter(a => a.review);
 const mean = xs => xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : null;
 const reviewerById = id => reviewers.find(r => r.id === id);
+// Theory papers' subfield (013_theory_subfield.sql), shown under the title.
+const subfieldLine = s => s.subfield ? `<div class="small subfield">${esc(s.subfield)}</div>` : '';
 // The demo meeting has its own test reviewers (008_demo_reviewers.sql); real meetings never list them.
 const sameKind = r => !!r.demo === !!meeting.demo;
 const authorEmails = s => [s.presenter_email, ...(s.coauthors || []).map(c => c.email)].map(lower);
@@ -84,7 +86,7 @@ function filtered() {
   const st = $('p-status').value;
   const q = lower($('p-search').value);
   return subs.filter(s => (!prog || s.program === prog) && (!st || s.status === st) &&
-    (!q || lower([s.title, people(s), s.presenter_affiliation, ...(s.coauthors || []).map(c => c.affiliation)].join(' ')).includes(q)));
+    (!q || lower([s.title, s.subfield, people(s), s.presenter_affiliation, ...(s.coauthors || []).map(c => c.affiliation)].join(' ')).includes(q)));
 }
 
 function renderPapers() {
@@ -110,7 +112,7 @@ function renderPapers() {
     list.map(s => `<tr>
       <td>${paperId(s)}</td>
       <td>${esc(s.program)}</td>
-      <td><b>${esc(s.title)}</b><div class="small muted">${esc(people(s))} · ${esc(s.presenter_affiliation)}</div></td>
+      <td><b>${esc(s.title)}</b>${subfieldLine(s)}<div class="small muted">${esc(people(s))} · ${esc(s.presenter_affiliation)}</div></td>
       <td class="small nowrap">${fmtStamp(s.created_at)}</td>
       <td>${s.pdf_path ? `<button type="button" class="linkbtn" data-pdf="${esc(s.pdf_path)}">PDF</button>` : '<span class="muted">none</span>'}</td>
       <td class="nowrap">${reviewCell(s)}</td>
@@ -150,11 +152,11 @@ $('p-table').addEventListener('change', async e => {
 
 $('p-csv').addEventListener('click', () => {
   const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Paper', 'Program', 'Title', 'Presenter', 'Affiliation', 'Email', 'Coauthors', 'Coauthor emails',
+  const head = ['Paper', 'Program', 'Subfield', 'Title', 'Presenter', 'Affiliation', 'Email', 'Coauthors', 'Coauthor emails',
     'Abstract', 'Submitted', 'Last edited', 'Status', 'Decision', 'Assigned', 'Scored', 'Mean score', 'Scores and comments'];
   const rows = subs.map(s => {
     const done = reviewsOf(s);
-    return [paperId(s), s.program, s.title, s.presenter_name, s.presenter_affiliation, s.presenter_email,
+    return [paperId(s), s.program, s.subfield, s.title, s.presenter_name, s.presenter_affiliation, s.presenter_email,
       (s.coauthors || []).map(c => c.affiliation ? `${c.name} (${c.affiliation})` : c.name).join('; '),
       (s.coauthors || []).map(c => c.email).join('; '),
       s.abstract, s.created_at, s.updated_at, STATUS[s.status]?.[0] || s.status,
@@ -330,7 +332,7 @@ function renderGrid() {
       <div class="small muted" data-colcount="${r.id}"></div>${r.active ? `<button type="button" class="linkbtn" data-col="${r.id}">All</button>` : ''}</th>`).join('') +
     `<th>Reviewers</th></tr></thead><tbody>` +
     papers.map(s => `<tr><td>${paperId(s)}</td>
-      <td><b>${esc(s.title)}</b><div class="small muted">${esc(people(s))}</div></td>
+      <td><b>${esc(s.title)}</b>${subfieldLine(s)}<div class="small muted">${esc(people(s))}</div></td>
       ${revs.map(r => cell(s, r)).join('')}
       <td class="nowrap" data-rowcount="${s.id}"></td></tr>`).join('') + '</tbody>';
   gridCount();
@@ -446,7 +448,7 @@ function renderDecisions() {
       [...papers, ...gone].map(s => {
         const scores = reviewsOf(s).map(a => a.review.score), avg = meanOf(s);
         return `<tr><td>${paperId(s)}</td>
-          <td><b>${esc(s.title)}</b><div class="small muted">${esc(people(s))} · ${esc(s.presenter_affiliation)}</div></td>
+          <td><b>${esc(s.title)}</b>${subfieldLine(s)}<div class="small muted">${esc(people(s))} · ${esc(s.presenter_affiliation)}</div></td>
           <td class="nowrap">${scores.length ? scores.join(', ') : '<span class="muted">none</span>'}</td>
           <td>${avg == null ? '' : `<b>${avg.toFixed(1)}</b>`}</td>
           <td class="nowrap">${choice(s)}</td></tr>`;
