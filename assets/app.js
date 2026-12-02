@@ -291,7 +291,7 @@ function showConference() {
   }
   document.title = `Submit a Paper · ${CONF.name}`;
   $('conf-name').textContent = CONF.name;
-  $('signin-heading').textContent = `Sign in to submit to the ${CONF.path} conference`;   // "…to the trade conference"
+  $('signin-heading').textContent = `Submit a ${CONF.path} paper`;   // same as the form's heading
   const o = Object.keys(CONFERENCES).find(p => p !== PROG), other = CONFERENCES[o];
   const a = document.createElement('a');
   a.href = pageFor(o); a.textContent = other.name;
