@@ -8,13 +8,12 @@ import { sb, $, show, say, esc, fmtStamp, fmtDeadline, people, paperId, openPdf,
 // the other program's controls.
 let roles = [], meetings = [], meeting = null, myPrograms = [], subs = [], reviewers = [];
 const isAdmin = () => roles.some(r => r.meeting_admin);
-// Userbar manuals: organizer + reviewer manual for each program (ignoring Demo-only roles
-// unless that's all the person has), plus the admin manual for meeting admins.
+// Userbar manuals: just the organizer manual for each program the person organizes
+// (ignoring Demo-only roles unless that's all they have).
 function myManuals() {
   const real = roles.filter(r => r.meeting_id !== 'demo');
-  const progs = ['Trade', 'Theory'].filter(p => (real.length ? real : roles).some(r => r.program === p));
-  return [...progs.flatMap(p => p === 'Trade' ? [MANUALS.tradeOrg, MANUALS.tradeRev] : [MANUALS.theoryOrg, MANUALS.theoryRev]),
-    ...(isAdmin() ? [MANUALS.admin] : [])];
+  return ['Trade', 'Theory'].filter(p => (real.length ? real : roles).some(r => r.program === p))
+    .map(p => p === 'Trade' ? MANUALS.tradeOrg : MANUALS.theoryOrg);
 }
 
 const lower = s => (s || '').trim().toLowerCase();
