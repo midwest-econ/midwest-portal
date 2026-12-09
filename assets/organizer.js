@@ -1,13 +1,21 @@
 // Organizer dashboard: every submission with its reviews, sending batches of
 // papers to reviewers or assigning them in a grid, the reviewer list, and meeting settings. Only signed-in
 // organizers get data back; the access rules are in the database.
-import { sb, $, show, say, esc, fmtStamp, fmtDeadline, people, paperId, openPdf, setupAuth, STATUS } from './common.js';
+import { sb, $, show, say, esc, fmtStamp, fmtDeadline, people, paperId, openPdf, setupAuth, STATUS, MANUALS, showManuals } from './common.js';
 
 // Each organizer works on one program (Trade or Theory), for every meeting or for one
 // meeting. The database only returns their own program's data; this page also hides
 // the other program's controls.
 let roles = [], meetings = [], meeting = null, myPrograms = [], subs = [], reviewers = [];
 const isAdmin = () => roles.some(r => r.meeting_admin);
+// Userbar manuals: organizer + reviewer manual for each program (ignoring Demo-only roles
+// unless that's all the person has), plus the admin manual for meeting admins.
+function myManuals() {
+  const real = roles.filter(r => r.meeting_id !== 'demo');
+  const progs = ['Trade', 'Theory'].filter(p => (real.length ? real : roles).some(r => r.program === p));
+  return [...progs.flatMap(p => p === 'Trade' ? [MANUALS.tradeOrg, MANUALS.tradeRev] : [MANUALS.theoryOrg, MANUALS.theoryRev]),
+    ...(isAdmin() ? [MANUALS.admin] : [])];
+}
 
 const lower = s => (s || '').trim().toLowerCase();
 const reviewsOf = s => s.assignments.filter(a => a.review);
@@ -722,6 +730,7 @@ async function onUser(user) {
   if (!user) return;
   const { data: mine } = await sb.from('organizers').select('program, meeting_id, meeting_admin').eq('user_id', user.id);
   roles = mine || [];
+  showManuals(myManuals());
   if (!roles.length) return say('notice', `${user.email} isn't an organizer account. Authors submit at the Submissions page; reviewers use the Review page.`, 'warn');
 
   const { data, error } = await sb.from('meetings').select('*').order('starts_on', { ascending: false });

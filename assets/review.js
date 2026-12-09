@@ -1,7 +1,7 @@
 // Review page: a committee member signs in with the email they were invited at
 // and scores each assigned paper 1–6, with an optional comment. Access rules
 // (supabase/migrations/003_review.sql) limit them to their own assignments.
-import { sb, $, show, say, esc, fmtDate, people, paperId, openPdf, setupAuth, SCALE } from './common.js';
+import { sb, $, show, say, esc, fmtDate, people, paperId, openPdf, setupAuth, SCALE, MANUALS, showManuals } from './common.js';
 
 let assignments = [];
 
@@ -211,8 +211,9 @@ async function onUser(user) {
   if (!user) return;
 
   // Filter by email: organizers can read every reviewer row, not just their own.
-  const { data: me } = await sb.from('reviewers').select('id, name')
+  const { data: me } = await sb.from('reviewers').select('id, name, program')
     .eq('email', user.email.toLowerCase()).maybeSingle();
+  showManuals(me ? [me.program === 'Theory' ? MANUALS.theoryRev : MANUALS.tradeRev] : [], 'Reviewer manual (PDF)');
   if (!me) {
     return say('notice', `${user.email} isn't on the review committee's list. If your invitation went to a different address, sign out and sign in with that one, or write to mwittconference@utk.edu.`, 'warn');
   }

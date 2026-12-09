@@ -11,6 +11,11 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 
 const REVIEW = 'https://portal.midwesttradetheory.org/review.html';
+// Reviewer manual PDFs, served from the portal's manuals/ folder.
+const MANUAL: Record<string, string> = {
+  Trade:  'https://portal.midwesttradetheory.org/manuals/reviewer_trade_portalManual.pdf',
+  Theory: 'https://portal.midwesttradetheory.org/manuals/reviewer_theory_portalManual.pdf',
+};
 // Each conference sends under its own name (assets/config.js has the same names).
 const CONF_NAME: Record<string, string> = {
   Trade:  'Midwest International Trade Conference',
@@ -102,15 +107,18 @@ Deno.serve(async req => {
     ? `Dear ${first}, this is a reminder that ${n === 1 ? 'one paper is' : `${n} papers are`} still waiting for your score for the ${m.name} ${confName(r.program)}${due ? `, due ${fmtDue(due)}` : ''}.`
     : `Dear ${first}, thank you for reviewing for the ${m.name} ${confName(r.program)}. We've assigned you ${papers}${due ? `, with scores due ${fmtDue(due)}` : ''}.`;
   const how = `Open the review page and sign in with this email address (${r.email}). We'll email you a sign-in code; there is no password. Each paper's PDF, abstract and score form are on the page, and your scores save as you go.`;
+  const manual = MANUAL[r.program] || MANUAL.Trade;
+  const manualName = `${r.program === 'Theory' ? 'Theory' : 'Trade'} reviewer manual`;
 
   const html = layout(r.program, heading,
     p(esc(lead)) +
     p(`<a href="${REVIEW}" style="display:inline-block;background:#226e93;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:4px;font-family:Arial,Helvetica,sans-serif;font-size:15px;">Open the review page</a>`) +
     p(esc(how), 'font-size:14px;color:#55626d;') +
+    p(`Step-by-step help, with pictures: the <a href="${manual}" style="color:#226e93;">${manualName} (PDF)</a>. It is also linked at the top of the review page.`, 'font-size:14px;color:#55626d;') +
     (instructions && mode === 'invite'
       ? `<div style="margin:0 0 16px;padding:14px 16px;background:#f4f8fa;border-left:3px solid #226e93;font-size:14px;line-height:1.5;">${esc(instructions).replace(/\n/g, '<br>')}</div>`
       : ''));
-  const text = [lead, '', `Review page: ${REVIEW}`, how,
+  const text = [lead, '', `Review page: ${REVIEW}`, how, '', `${manualName} (PDF, step-by-step help): ${manual}`,
     ...(instructions && mode === 'invite' ? ['', instructions] : []), '',
     `Questions? Reply to this email or write to ${REPLY_TO}.`].join('\n');
 

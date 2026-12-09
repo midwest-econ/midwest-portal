@@ -48,6 +48,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Signed-in bar */
 .userbar { background: var(--mist); border-bottom: 1px solid var(--rule); font-family: var(--f-ui); font-size: .86rem; }
 .userbar .wrap { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding-block: 9px; }
+.userbar .bar-right { display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; }
+.userbar #manuals a { color: var(--teal); font-weight: 700; }
 .code-input { font-family: var(--f-ui); font-size: 1.4rem; letter-spacing: .25em; max-width: 14ch; }
 .code-show { font-family: var(--f-ui); font-size: 2rem; font-weight: 700; letter-spacing: .2em; color: var(--teal); margin: 0; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--teal); text-decoration: underline; cursor: pointer; font-family: var(--f-ui); font-size: .86rem; }

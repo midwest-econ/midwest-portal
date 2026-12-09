@@ -10,6 +10,21 @@ export const $ = id => document.getElementById(id);
 
 export function show(id, on = true) { $(id).hidden = !on; }
 
+// Manual PDFs in manuals/ (built from the manual source in Dropbox; build.py --portal
+// copies them here). showManuals fills the userbar's #manuals with [label, file] pairs.
+export const MANUALS = {
+  tradeOrg: ['Trade organizer', 'organizer_trade'], theoryOrg: ['Theory organizer', 'organizer_theory'],
+  tradeRev: ['Trade reviewer', 'reviewer_trade'], theoryRev: ['Theory reviewer', 'reviewer_theory'],
+  admin: ['Meeting admin', 'admin'],
+};
+const manualLink = ([label, file], text = label) =>
+  `<a href="manuals/${file}_portalManual.pdf" target="_blank" rel="noopener">${esc(text)}</a>`;
+export function showManuals(list, single) {
+  $('manuals').innerHTML = list.length === 1 ? manualLink(list[0], single || `${list[0][0]} manual (PDF)`)
+    : list.length ? `Manuals (PDF): ${list.map(m => manualLink(m)).join(' · ')}` : '';
+  show('manuals', list.length > 0);
+}
+
 export function say(id, text, kind) {
   const el = $(id);
   el.textContent = text;
