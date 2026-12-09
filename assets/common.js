@@ -59,6 +59,13 @@ export const STATUS = {
 
 // Paper numbers count within each program (009): IT = International Trade, ET = Economic Theory.
 export const paperId = s => (s.program === 'Theory' ? 'ET' : 'IT') + s.paper_no;
+// Author lines under a paper title: the presenter and their school, then a lighter
+// "with …" line listing coauthors with their schools (left out for a solo paper).
+export const authorLines = s => {
+  const co = (s.coauthors || []).map(c => esc(c.name) + (c.affiliation ? ` (${esc(c.affiliation)})` : '')).join(' · ');
+  return `<div class="small">${esc(s.presenter_name)}${s.presenter_affiliation ? ` · ${esc(s.presenter_affiliation)}` : ''}</div>` +
+    (co ? `<div class="small muted">with ${co}</div>` : '');
+};
 export const people = s => [s.presenter_name, ...(s.coauthors || []).map(c => c.name)].join(', ');
 
 // Opens a private PDF through a short-lived link.

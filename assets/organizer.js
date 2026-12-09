@@ -1,7 +1,7 @@
 // Organizer dashboard: every submission with its reviews, sending batches of
 // papers to reviewers or assigning them in a grid, the reviewer list, and meeting settings. Only signed-in
 // organizers get data back; the access rules are in the database.
-import { sb, $, show, say, esc, fmtStamp, fmtDeadline, people, paperId, openPdf, setupAuth, STATUS, MANUALS, showManuals } from './common.js';
+import { sb, $, show, say, esc, fmtStamp, fmtDeadline, people, paperId, openPdf, setupAuth, STATUS, MANUALS, showManuals, authorLines } from './common.js';
 
 // Each organizer works on one program (Trade or Theory), for every meeting or for one
 // meeting. The database only returns their own program's data; this page also hides
@@ -120,7 +120,7 @@ function renderPapers() {
     list.map(s => `<tr>
       <td>${paperId(s)}</td>
       <td>${esc(s.program)}</td>
-      <td><b>${esc(s.title)}</b>${subfieldLine(s)}<div class="small muted">${esc(people(s))} · ${esc(s.presenter_affiliation)}</div></td>
+      <td><b>${esc(s.title)}</b>${subfieldLine(s)}${authorLines(s)}</td>
       <td class="small nowrap">${fmtStamp(s.created_at)}</td>
       <td>${s.pdf_path ? `<button type="button" class="linkbtn" data-pdf="${esc(s.pdf_path)}">PDF</button>` : '<span class="muted">none</span>'}</td>
       <td class="nowrap">${reviewCell(s)}</td>
@@ -229,8 +229,8 @@ function suggest() {
   $('b-list').innerHTML = eligible.length ? `<div class="pick-list">` + eligible.map(({ s, school }) => {
     const on = !school && !s.assignments.length && picked < size && ++picked;
     return `<label class="check"><input type="checkbox" value="${s.id}"${on ? ' checked' : ''}>
-      <span>${paperId(s)} ${esc(s.title)} <span class="muted small">· ${esc(people(s))}${s.assignments.length ? ` · ${s.assignments.length} already assigned` : ''}</span>
-      ${school ? '<span class="pill warn">same school</span>' : ''}</span></label>`;
+      <span>${paperId(s)} ${esc(s.title)}${s.assignments.length ? ` <span class="muted small">· ${s.assignments.length} already assigned</span>` : ''}
+      ${school ? '<span class="pill warn">same school</span>' : ''}${authorLines(s)}</span></label>`;
   }).join('') + '</div>' : `<p class="muted small">${all ? 'No papers left for this reviewer.' : 'Every paper already has a reviewer. To give one a second reviewer, tick "Also list papers that already have a reviewer".'}</p>`;
   countPicked();
 }
@@ -340,7 +340,7 @@ function renderGrid() {
       <div class="small muted" data-colcount="${r.id}"></div>${r.active ? `<button type="button" class="linkbtn" data-col="${r.id}">All</button>` : ''}</th>`).join('') +
     `<th>Reviewers</th></tr></thead><tbody>` +
     papers.map(s => `<tr><td>${paperId(s)}</td>
-      <td><b>${esc(s.title)}</b>${subfieldLine(s)}<div class="small muted">${esc(people(s))}</div></td>
+      <td><b>${esc(s.title)}</b>${subfieldLine(s)}${authorLines(s)}</td>
       ${revs.map(r => cell(s, r)).join('')}
       <td class="nowrap" data-rowcount="${s.id}"></td></tr>`).join('') + '</tbody>';
   gridCount();
@@ -456,7 +456,7 @@ function renderDecisions() {
       [...papers, ...gone].map(s => {
         const scores = reviewsOf(s).map(a => a.review.score), avg = meanOf(s);
         return `<tr><td>${paperId(s)}</td>
-          <td><b>${esc(s.title)}</b>${subfieldLine(s)}<div class="small muted">${esc(people(s))} · ${esc(s.presenter_affiliation)}</div></td>
+          <td><b>${esc(s.title)}</b>${subfieldLine(s)}${authorLines(s)}</td>
           <td class="nowrap">${scores.length ? scores.join(', ') : '<span class="muted">none</span>'}</td>
           <td>${avg == null ? '' : `<b>${avg.toFixed(1)}</b>`}</td>
           <td class="nowrap">${choice(s)}</td></tr>`;

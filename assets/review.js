@@ -1,7 +1,7 @@
 // Review page: a committee member signs in with the email they were invited at
 // and scores each assigned paper 1–6, with an optional comment. Access rules
 // (supabase/migrations/003_review.sql) limit them to their own assignments.
-import { sb, $, show, say, esc, fmtDate, people, paperId, openPdf, setupAuth, SCALE, MANUALS, showManuals } from './common.js';
+import { sb, $, show, say, esc, fmtDate, authorLines, paperId, openPdf, setupAuth, SCALE, MANUALS, showManuals } from './common.js';
 
 let assignments = [];
 
@@ -21,7 +21,7 @@ function card(a) {
       <div>
         <div class="eyebrow">Paper ${paperId(s)} · ${esc(s.program)}</div>
         <h3>${esc(s.title)}</h3>
-        <p class="muted small">${esc(people(s))}</p>
+        ${authorLines(s)}
       </div>
       <span class="pill ${done ? 'ok' : 'warn'}" id="pill-${a.id}">${done ? 'Score saved' : 'To review'}</span>
     </div>
