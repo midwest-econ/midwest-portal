@@ -8,12 +8,11 @@ import { sb, $, show, say, esc, fmtStamp, fmtDeadline, people, paperId, openPdf,
 // the other program's controls.
 let roles = [], meetings = [], meeting = null, myPrograms = [], subs = [], reviewers = [];
 const isAdmin = () => roles.some(r => r.meeting_admin);
-// Userbar manuals: just the organizer manual for each program the person organizes
-// (ignoring Demo-only roles unless that's all they have).
+// Userbar manuals: the organizer manual for each program the person organizes, Demo included
+// (the board run Theory only in the Demo); Trade organizers also get the admin manual.
 function myManuals() {
-  const real = roles.filter(r => r.meeting_id !== 'demo');
-  return ['Trade', 'Theory'].filter(p => (real.length ? real : roles).some(r => r.program === p))
-    .map(p => p === 'Trade' ? MANUALS.tradeOrg : MANUALS.theoryOrg);
+  return ['Trade', 'Theory'].filter(p => roles.some(r => r.program === p))
+    .flatMap(p => p === 'Trade' ? [MANUALS.tradeOrg, MANUALS.admin] : [MANUALS.theoryOrg]);
 }
 
 const lower = s => (s || '').trim().toLowerCase();

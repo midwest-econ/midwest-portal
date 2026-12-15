@@ -10,19 +10,28 @@ export const $ = id => document.getElementById(id);
 
 export function show(id, on = true) { $(id).hidden = !on; }
 
-// Manual PDFs in manuals/ (built from the manual source in Dropbox; build.py --portal
-// copies them here). showManuals fills the userbar's #manuals with [label, file] pairs.
+// Manual PDFs, built from the manual source in Dropbox. [label, file, private]: the reviewer
+// manuals are public files in manuals/ (build.py --portal copies them there); the organizer
+// and admin manuals are in the private 'manuals' bucket (014_private_manuals.sql decides who
+// can open each) and open through a short-lived link, like the paper PDFs.
 export const MANUALS = {
-  tradeOrg: ['Trade organizer', 'organizer_trade'], theoryOrg: ['Theory organizer', 'organizer_theory'],
+  tradeOrg: ['Trade organizer', 'organizer_trade', true], theoryOrg: ['Theory organizer', 'organizer_theory', true],
+  admin: ['Meeting admin', 'admin', true],
   tradeRev: ['Trade reviewer', 'reviewer_trade'], theoryRev: ['Theory reviewer', 'reviewer_theory'],
-  admin: ['Meeting admin', 'admin'],
 };
-const manualLink = ([label, file], text = label) =>
-  `<a href="manuals/${file}_portalManual.pdf" target="_blank" rel="noopener">${esc(text)}</a>`;
+const manualLink = ([label, file, priv], text = label) => priv
+  ? `<a href="#" data-manual="${file}_portalManual.pdf">${esc(text)}</a>`
+  : `<a href="manuals/${file}_portalManual.pdf" target="_blank" rel="noopener">${esc(text)}</a>`;
 export function showManuals(list, single) {
   $('manuals').innerHTML = list.length === 1 ? manualLink(list[0], single || `${list[0][0]} manual (PDF)`)
     : list.length ? `Manuals (PDF): ${list.map(m => manualLink(m)).join(' · ')}` : '';
   show('manuals', list.length > 0);
+  for (const a of $('manuals').querySelectorAll('[data-manual]')) a.addEventListener('click', async e => {
+    e.preventDefault();
+    const { data, error } = await sb.storage.from('manuals').createSignedUrl(a.dataset.manual, 300);
+    if (error) say('notice', `Couldn't open the manual: ${error.message}. Please tell James (jlake7@utk.edu).`, 'bad');
+    else window.open(data.signedUrl, '_blank', 'noopener');
+  });
 }
 
 export function say(id, text, kind) {
