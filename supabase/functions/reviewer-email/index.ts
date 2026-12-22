@@ -4,8 +4,11 @@
 //   mode "remind": reminds the reviewer how many they haven't scored yet.
 //   preview: true  returns the draft (to, subject, lead, note, html) and sends nothing.
 //                  "adding" counts papers about to be assigned, which aren't in the database yet.
-//   subject, lead, note: the organizer's edits from the preview. When given, they replace
-//                  the subject, the opening paragraph and the instructions box (note "" drops it).
+//   subject, lead, note, signoff: the organizer's edits from the preview. When given, they
+//                  replace the subject, the opening paragraph, the instructions box and the
+//                  sign-off (note "" or signoff "" drops it).
+//   The sign-off names the organizer who sends it, from their reviewer row (organizers have no
+//   name of their own); with no such row it is signed by the conference's organizers.
 // Paper titles aren't listed; the reviewer sees them on the review page.
 // Only organizers can call it; the reviewer and papers are read from the database.
 //
@@ -77,13 +80,14 @@ Deno.serve(async req => {
   const { data: auth } = await admin.auth.getUser(token);
   if (!auth?.user) return reply(401, { error: 'Not signed in' });
 
-  const { reviewer_id, meeting_id, mode = 'invite', preview = false, adding = 0, subject: subjectIn, lead: leadIn, note: noteIn }
+  const { reviewer_id, meeting_id, mode = 'invite', preview = false, adding = 0, subject: subjectIn, lead: leadIn, note: noteIn, signoff: signoffIn }
     = await req.json().catch(() => ({}));
   // An edit is used only if it is a string; length caps keep a stray paste from going out.
   const edit = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : null;
-  const [{ data: r }, { data: m }] = await Promise.all([
+  const [{ data: r }, { data: m }, { data: me }] = await Promise.all([
     admin.from('reviewers').select('*').eq('id', reviewer_id).maybeSingle(),
     admin.from('meetings').select('*').eq('id', meeting_id).maybeSingle(),
+    admin.from('reviewers').select('name').eq('email', (auth.user.email || '').toLowerCase()).maybeSingle(),
   ]);
   if (!r || !m) return reply(404, { error: 'No such reviewer or meeting' });
 
@@ -124,6 +128,8 @@ Deno.serve(async req => {
   const subject = (edit(subjectIn, 300) ?? '').replace(/\s+/g, ' ').trim() || autoSubject;
   const lead = (edit(leadIn, 5000) ?? '').trim() || autoLead;
   const instructions = (edit(noteIn, 10000) ?? autoNote).trim();
+  const autoSignoff = `Best wishes,\n${me?.name?.trim() || `The ${confName(r.program)} organizers`}`;
+  const signoff = (edit(signoffIn, 1000) ?? autoSignoff).trim();
   const lines = (t: string) => esc(t).replace(/\n/g, '<br>');
 
   const html = layout(r.program, heading,
@@ -133,15 +139,16 @@ Deno.serve(async req => {
     p(`Step-by-step help, with pictures: the <a href="${manual}" style="color:#226e93;">${manualName} (PDF)</a>. It is also linked at the top of the review page.`, 'font-size:14px;color:#55626d;') +
     (instructions
       ? `<div style="margin:0 0 16px;padding:14px 16px;background:#f4f8fa;border-left:3px solid #226e93;font-size:14px;line-height:1.5;">${lines(instructions)}</div>`
-      : ''));
+      : '') +
+    (signoff ? p(lines(signoff), 'margin-top:24px;') : ''));
   const text = [lead, '', `Review page: ${REVIEW}`, how, '', `${manualName} (PDF, step-by-step help): ${manual}`,
-    ...(instructions ? ['', instructions] : []), '',
+    ...(instructions ? ['', instructions] : []), ...(signoff ? ['', signoff] : []), '',
     `Questions? Reply to this email or write to ${REPLY_TO}.`].join('\n');
 
   if (preview) return reply(200, {
     preview: true, to: r.email, from: fromFor(r.program), papers: n, subject, html,
     // What the edit boxes start from.
-    lead: autoLead, note: autoNote, auto_subject: autoSubject,
+    lead: autoLead, note: autoNote, signoff: autoSignoff, auto_subject: autoSubject,
   });
 
   const res = await fetch('https://api.resend.com/emails', {

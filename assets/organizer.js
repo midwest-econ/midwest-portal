@@ -269,13 +269,13 @@ async function emailReviewer(r, mode, edits = {}) {
   return true;
 }
 
-// Preview of the reviewer email, with the subject, opening and instructions editable.
+// Preview of the reviewer email, with the subject, opening, instructions and sign-off editable.
 // The draft comes from reviewer-email (preview: true), which sends nothing; "adding" is
 // how many papers are about to be assigned. Resolves with the edits for emailReviewer,
 // only the fields changed from the draft, or null if cancelled.
 let emDraft = null, emAsk = null, emSeq = 0, emTimer = 0;
-const emFields = { subject: 'em-subject', lead: 'em-lead', note: 'em-note' };
-const emStart = d => ({ subject: d.auto_subject, lead: d.lead, note: d.note });
+const emFields = { subject: 'em-subject', lead: 'em-lead', note: 'em-note', signoff: 'em-signoff' };
+const emStart = d => ({ subject: d.auto_subject, lead: d.lead, note: d.note, signoff: d.signoff });
 function emEdits() {
   const start = emStart(emDraft), out = {};
   for (const [k, id] of Object.entries(emFields)) if ($(id).value.trim() !== (start[k] || '').trim()) out[k] = $(id).value;
