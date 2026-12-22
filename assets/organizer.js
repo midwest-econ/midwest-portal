@@ -304,12 +304,16 @@ async function emPreview(first) {
   $('em-view').srcdoc = `<!doctype html><meta charset="utf-8"><body style="margin:0">${data.html}`;
   $('em-send').disabled = false;
 }
-function composeEmail(r, mode, adding = 0) {
+// opts.step: a line above the email (the grid's "Email 1 of 3 …"); opts.sendLabel: the Send button.
+function composeEmail(r, mode, adding = 0, opts = {}) {
   emDraft = null;
   emAsk = { r, body: { reviewer_id: r.id, meeting_id: meeting.id, mode, adding } };
   for (const id of Object.values(emFields)) $(id).value = '';
   $('em-to').textContent = `To ${r.name} <${r.email}>`;
-  $('em-send').textContent = mode === 'invite' ? `Assign ${adding} paper${adding > 1 ? 's' : ''} and send` : 'Send reminder';
+  $('em-step').textContent = opts.step || '';
+  $('em-step').hidden = !opts.step;
+  $('em-send').textContent = opts.sendLabel
+    || (mode === 'invite' ? `Assign ${adding} paper${adding > 1 ? 's' : ''} and send` : 'Send reminder');
   $('em-send').disabled = true;
   $('em-msg').hidden = true;
   $('em-view').srcdoc = '<p style="font-family:sans-serif;color:#777;padding:16px">Loading the email…</p>';
@@ -466,8 +470,24 @@ $('g-save').addEventListener('click', async () => {
   const newFor = [...new Set(adds.map(([, rid]) => rid))].map(reviewerById);
   const what = [adds.length && `Assign ${adds.length} paper${adds.length > 1 ? 's' : ''}`,
     drops.length && `${adds.length ? 'take' : 'Take'} back ${drops.length}`].filter(Boolean).join(' and ');
-  const mail = emailing && newFor.length ? ` and email ${newFor.map(r => r.name).join(', ')}` : '';
-  if (!confirm(`${what}${mail}?${drops.length ? ' Reviewers are not told when a paper is taken back.' : ''}`)) return;
+  const takeBack = drops.length ? ' Reviewers are not told when a paper is taken back.' : '';
+  // With emails, each reviewer's email is shown in turn, and that stands in for the
+  // confirm box. Nothing is saved or sent until Send on the last one; Cancel on any
+  // leaves the ticks in place.
+  const edits = new Map();
+  if (emailing && newFor.length) {
+    for (const [i, r] of newFor.entries()) {
+      const k = adds.filter(([, rid]) => rid === r.id).length;
+      const last = i === newFor.length - 1;
+      const e = await composeEmail(r, 'invite', k, {
+        step: `${newFor.length > 1 ? `Email ${i + 1} of ${newFor.length}. ` : ''}Saving will ${what.toLowerCase()}.${takeBack}` +
+          ' Nothing is saved or sent until you press Send' + (newFor.length > 1 ? ' on the last email.' : '.'),
+        sendLabel: last ? (newFor.length > 1 ? `Save and send all ${newFor.length}` : 'Save and send') : `Next: ${newFor[i + 1].name}`,
+      });
+      if (!e) return;
+      edits.set(r.id, e);
+    }
+  } else if (!confirm(`${what}?${takeBack}`)) return;
 
   $('g-save').disabled = true;
   if (drops.length) {
@@ -480,7 +500,7 @@ $('g-save').addEventListener('click', async () => {
   }
   gridAdd.clear(); gridDrop.clear();
   const failed = [];
-  if (emailing) for (const r of newFor) if (!await emailReviewer(r, 'invite')) failed.push(r.name);
+  if (emailing) for (const r of newFor) if (!await emailReviewer(r, 'invite', edits.get(r.id))) failed.push(r.name);
   await load();
   if (failed.length) return say('dash-msg', `Saved, but the email to ${failed.join(', ')} didn't go out. Use "Email again" under Send a batch → Batches sent.`, 'bad');
   say('dash-msg', `Saved${emailing && newFor.length ? ` and emailed ${newFor.length} reviewer${newFor.length > 1 ? 's' : ''}` : ''}.`, 'ok');
