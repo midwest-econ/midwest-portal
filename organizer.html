@@ -253,6 +253,26 @@
   </section>
 </main>
 
+<!-- Reviewer email: preview and edit before it goes out (organizer.js, composeEmail) -->
+<dialog id="em" class="em-dialog" aria-labelledby="em-title">
+  <form method="dialog" class="stack" id="em-form">
+    <h3 id="em-title">Check the email before it goes out</h3>
+    <p class="muted small" id="em-to"></p>
+    <div class="field"><label for="em-subject">Subject</label><input id="em-subject" type="text" maxlength="300"></div>
+    <div class="field"><label for="em-lead">Opening</label><textarea id="em-lead" rows="4" maxlength="5000"></textarea></div>
+    <div class="field"><label for="em-note">Instructions <span class="opt">(shaded box; leave empty to leave it out)</span></label><textarea id="em-note" rows="5" maxlength="10000"></textarea></div>
+    <p class="hint">The review-page button, sign-in help and reviewer manual link are always included. Changes here are for this email only.</p>
+    <div class="lbl">Preview</div>
+    <iframe id="em-view" class="em-view" sandbox="" title="Email preview"></iframe>
+    <p id="em-msg" class="msg bad" hidden></p>
+    <div class="btnrow">
+      <button type="submit" class="btn" id="em-send" value="send" disabled>Send</button>
+      <button type="submit" class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+      <button type="button" class="linkbtn" id="em-reset">Undo my changes</button>
+    </div>
+  </form>
+</dialog>
+
 <footer>
   <div class="wrap">
     <a class="f-email" href="mailto:mwittconference@utk.edu">mwittconference@utk.edu</a>

@@ -249,23 +249,89 @@ $('b-send').addEventListener('click', async () => {
   const r = reviewerById(Number($('b-rev').value));
   const ids = [...$('b-list').querySelectorAll('input:checked')].map(i => Number(i.value));
   if (!r || !ids.length) return;
-  if (!confirm(`Assign ${ids.length} papers to ${r.name} and email them now?`)) return;
+  // Nothing is assigned until the email has been checked and Send pressed.
+  const edits = await composeEmail(r, 'invite', ids.length);
+  if (!edits) return;
   $('b-send').disabled = true;
   const { error } = await sb.from('assignments').insert(ids.map(submission_id => ({ submission_id, reviewer_id: r.id })));
   if (error) { $('b-send').disabled = false; return say('dash-msg', `Nothing was assigned: ${error.message}`, 'bad'); }
-  const sent = await emailReviewer(r, 'invite');
+  const sent = await emailReviewer(r, 'invite', edits);
   await load();
   if (sent) say('dash-msg', `Assigned ${ids.length} papers to ${r.name} and emailed them at ${r.email}.`, 'ok');
 });
 
-async function emailReviewer(r, mode) {
-  const { data, error } = await sb.functions.invoke('reviewer-email', { body: { reviewer_id: r.id, meeting_id: meeting.id, mode } });
+async function emailReviewer(r, mode, edits = {}) {
+  const { data, error } = await sb.functions.invoke('reviewer-email', { body: { reviewer_id: r.id, meeting_id: meeting.id, mode, ...edits } });
   if (error || !data?.sent) {
     say('dash-msg', `The papers are assigned, but the email to ${r.name} didn't go out${error ? ` (${error.message})` : ''}. Use "Email again" under Batches sent.`, 'bad');
     return false;
   }
   return true;
 }
+
+// Preview of the reviewer email, with the subject, opening and instructions editable.
+// The draft comes from reviewer-email (preview: true), which sends nothing; "adding" is
+// how many papers are about to be assigned. Resolves with the edits for emailReviewer,
+// only the fields changed from the draft, or null if cancelled.
+let emDraft = null, emAsk = null, emSeq = 0, emTimer = 0;
+const emFields = { subject: 'em-subject', lead: 'em-lead', note: 'em-note' };
+const emStart = d => ({ subject: d.auto_subject, lead: d.lead, note: d.note });
+function emEdits() {
+  const start = emStart(emDraft), out = {};
+  for (const [k, id] of Object.entries(emFields)) if ($(id).value.trim() !== (start[k] || '').trim()) out[k] = $(id).value;
+  return out;
+}
+async function emPreview(first) {
+  const seq = ++emSeq;
+  const { data, error } = await sb.functions.invoke('reviewer-email',
+    { body: { ...emAsk.body, preview: true, ...(first ? {} : emEdits()) } });
+  if (seq !== emSeq || !$('em').open) return;   // a newer preview is on its way, or the dialog was closed
+  if (error || !data?.preview) {
+    $('em-msg').textContent = data?.note === 'Nothing to send'
+      ? `${emAsk.r.name} has nothing to be emailed about.`
+      : `Couldn't build the email${error ? `: ${error.message}` : ''}.`;
+    $('em-msg').hidden = false;
+    $('em-send').disabled = true;
+    return;
+  }
+  $('em-msg').hidden = true;
+  if (first) {
+    emDraft = data;
+    const start = emStart(data);
+    for (const [k, id] of Object.entries(emFields)) $(id).value = start[k] || '';
+    $('em-to').textContent = `To ${emAsk.r.name} <${data.to}> · from ${data.from}`;
+  }
+  $('em-view').srcdoc = `<!doctype html><meta charset="utf-8"><body style="margin:0">${data.html}`;
+  $('em-send').disabled = false;
+}
+function composeEmail(r, mode, adding = 0) {
+  emDraft = null;
+  emAsk = { r, body: { reviewer_id: r.id, meeting_id: meeting.id, mode, adding } };
+  for (const id of Object.values(emFields)) $(id).value = '';
+  $('em-to').textContent = `To ${r.name} <${r.email}>`;
+  $('em-send').textContent = mode === 'invite' ? `Assign ${adding} paper${adding > 1 ? 's' : ''} and send` : 'Send reminder';
+  $('em-send').disabled = true;
+  $('em-msg').hidden = true;
+  $('em-view').srcdoc = '<p style="font-family:sans-serif;color:#777;padding:16px">Loading the email…</p>';
+  $('em').returnValue = '';
+  $('em').showModal();
+  emPreview(true);
+  return new Promise(done => $('em').addEventListener('close',
+    () => { clearTimeout(emTimer); emSeq++; done($('em').returnValue === 'send' && emDraft ? emEdits() : null); }, { once: true }));
+}
+for (const id of Object.values(emFields)) $(id).addEventListener('input', () => {
+  if (!emDraft) return;
+  clearTimeout(emTimer);
+  emTimer = setTimeout(() => emPreview(false), 500);
+});
+// Enter in the subject line would otherwise send the email.
+$('em-subject').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+$('em-reset').addEventListener('click', () => {
+  if (!emDraft) return;
+  const start = emStart(emDraft);
+  for (const [k, id] of Object.entries(emFields)) $(id).value = start[k] || '';
+  emPreview(false);
+});
 
 function renderBatches() {
   const rows = reviewers.map(r => {
@@ -290,9 +356,10 @@ $('b-table').addEventListener('click', async e => {
   const b = e.target.closest('[data-remind]');
   if (!b) return;
   const r = reviewerById(Number(b.dataset.remind));
-  if (!confirm(`Email ${r.name} a reminder of how many papers they haven't scored yet?`)) return;
+  const edits = await composeEmail(r, 'remind');
+  if (!edits) return;
   b.disabled = true;
-  if (await emailReviewer(r, 'remind')) { await load(); say('dash-msg', `Reminder sent to ${r.name}.`, 'ok'); }
+  if (await emailReviewer(r, 'remind', edits)) { await load(); say('dash-msg', `Reminder sent to ${r.name}.`, 'ok'); }
   else b.disabled = false;
 });
 

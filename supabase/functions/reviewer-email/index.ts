@@ -2,6 +2,10 @@
 //   mode "invite": tells the reviewer how many new papers (not yet emailed) they have
 //                  for this meeting, with the instructions, the due date and the review link.
 //   mode "remind": reminds the reviewer how many they haven't scored yet.
+//   preview: true  returns the draft (to, subject, lead, note, html) and sends nothing.
+//                  "adding" counts papers about to be assigned, which aren't in the database yet.
+//   subject, lead, note: the organizer's edits from the preview. When given, they replace
+//                  the subject, the opening paragraph and the instructions box (note "" drops it).
 // Paper titles aren't listed; the reviewer sees them on the review page.
 // Only organizers can call it; the reviewer and papers are read from the database.
 //
@@ -73,7 +77,10 @@ Deno.serve(async req => {
   const { data: auth } = await admin.auth.getUser(token);
   if (!auth?.user) return reply(401, { error: 'Not signed in' });
 
-  const { reviewer_id, meeting_id, mode = 'invite' } = await req.json().catch(() => ({}));
+  const { reviewer_id, meeting_id, mode = 'invite', preview = false, adding = 0, subject: subjectIn, lead: leadIn, note: noteIn }
+    = await req.json().catch(() => ({}));
+  // An edit is used only if it is a string; length caps keep a stray paste from going out.
+  const edit = (v: unknown, max: number) => typeof v === 'string' ? v.slice(0, max) : null;
   const [{ data: r }, { data: m }] = await Promise.all([
     admin.from('reviewers').select('*').eq('id', reviewer_id).maybeSingle(),
     admin.from('meetings').select('*').eq('id', meeting_id).maybeSingle(),
@@ -94,42 +101,54 @@ Deno.serve(async req => {
   const scored = (a: any) => Array.isArray(a.review) ? a.review.length > 0 : !!a.review;
   const list = (rows || [])
     .filter(a => mode === 'remind' ? !scored(a) : !a.invited_at);
-  if (!list.length) return reply(200, { sent: 0, note: 'Nothing to send' });
+  const extra = preview && mode === 'invite' ? Math.max(0, Math.floor(Number(adding)) || 0) : 0;
+  if (!list.length && !extra) return reply(200, { sent: 0, note: 'Nothing to send' });
 
-  const n = list.length;
+  const n = list.length + extra;
   const due = list.map(a => a.due_on).filter(Boolean).sort()[0];
   const first = r.name.split(' ')[0];
   const papers = `${n} ${r.program} paper${n > 1 ? 's' : ''}`;
-  const instructions = (m.review_instructions?.[r.program] || '').trim();
+  const autoNote = mode === 'invite' ? (m.review_instructions?.[r.program] || '').trim() : '';
 
   const heading = mode === 'remind' ? 'A reminder about your reviews' : 'Papers to review';
-  const lead = mode === 'remind'
+  const autoLead = mode === 'remind'
     ? `Dear ${first}, this is a reminder that ${n === 1 ? 'one paper is' : `${n} papers are`} still waiting for your score for the ${m.name} ${confName(r.program)}${due ? `, due ${fmtDue(due)}` : ''}.`
     : `Dear ${first}, thank you for reviewing for the ${m.name} ${confName(r.program)}. We've assigned you ${papers}${due ? `, with scores due ${fmtDue(due)}` : ''}.`;
   const how = `Open the review page and sign in with this email address (${r.email}). We'll email you a sign-in code; there is no password. Each paper's PDF, abstract and score form are on the page, and your scores save as you go.`;
   const manual = MANUAL[r.program] || MANUAL.Trade;
   const manualName = `${r.program === 'Theory' ? 'Theory' : 'Trade'} reviewer manual`;
+  const autoSubject = (m.demo ? '[Demo] ' : '') + (mode === 'remind'
+    ? `Reminder: ${n} ${r.program} paper${n > 1 ? 's' : ''} to score for the ${m.name} meetings`
+    : `${papers} to review for the ${m.name} meetings`);
+
+  const subject = (edit(subjectIn, 300) ?? '').replace(/\s+/g, ' ').trim() || autoSubject;
+  const lead = (edit(leadIn, 5000) ?? '').trim() || autoLead;
+  const instructions = (edit(noteIn, 10000) ?? autoNote).trim();
+  const lines = (t: string) => esc(t).replace(/\n/g, '<br>');
 
   const html = layout(r.program, heading,
-    p(esc(lead)) +
+    p(lines(lead)) +
     p(`<a href="${REVIEW}" style="display:inline-block;background:#226e93;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:4px;font-family:Arial,Helvetica,sans-serif;font-size:15px;">Open the review page</a>`) +
     p(esc(how), 'font-size:14px;color:#55626d;') +
     p(`Step-by-step help, with pictures: the <a href="${manual}" style="color:#226e93;">${manualName} (PDF)</a>. It is also linked at the top of the review page.`, 'font-size:14px;color:#55626d;') +
-    (instructions && mode === 'invite'
-      ? `<div style="margin:0 0 16px;padding:14px 16px;background:#f4f8fa;border-left:3px solid #226e93;font-size:14px;line-height:1.5;">${esc(instructions).replace(/\n/g, '<br>')}</div>`
+    (instructions
+      ? `<div style="margin:0 0 16px;padding:14px 16px;background:#f4f8fa;border-left:3px solid #226e93;font-size:14px;line-height:1.5;">${lines(instructions)}</div>`
       : ''));
   const text = [lead, '', `Review page: ${REVIEW}`, how, '', `${manualName} (PDF, step-by-step help): ${manual}`,
-    ...(instructions && mode === 'invite' ? ['', instructions] : []), '',
+    ...(instructions ? ['', instructions] : []), '',
     `Questions? Reply to this email or write to ${REPLY_TO}.`].join('\n');
+
+  if (preview) return reply(200, {
+    preview: true, to: r.email, from: fromFor(r.program), papers: n, subject, html,
+    // What the edit boxes start from.
+    lead: autoLead, note: autoNote, auto_subject: autoSubject,
+  });
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: fromFor(r.program), reply_to: REPLY_TO, to: r.email, text, html,
-      subject: (m.demo ? '[Demo] ' : '') + (mode === 'remind'
-        ? `Reminder: ${n} ${r.program} paper${n > 1 ? 's' : ''} to score for the ${m.name} meetings`
-        : `${papers} to review for the ${m.name} meetings`),
+      from: fromFor(r.program), reply_to: REPLY_TO, to: r.email, text, html, subject,
     }),
   });
   if (!res.ok) {
