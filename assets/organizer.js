@@ -301,10 +301,18 @@ async function emPreview(first) {
     for (const [k, id] of Object.entries(emFields)) $(id).value = start[k] || '';
     $('em-to').textContent = `To ${emAsk.r.name} <${data.to}> · from ${data.from}`;
   }
-  $('em-view').srcdoc = `<!doctype html><meta charset="utf-8"><body style="margin:0">${data.html}`;
+  emShow(data.html);
   $('em-send').disabled = false;
 }
 // opts.step: a line above the email (the grid's "Email 1 of 3 …"); opts.sendLabel: the Send button.
+// The preview is drawn in a shadow root, which keeps the page's styles and the email's
+// apart. (It was a sandboxed iframe, which Chrome sometimes left blank inside the dialog.)
+// The html comes from reviewer-email, with every typed text escaped; links in it don't work here.
+function emShow(html) {
+  const root = $('em-view').shadowRoot || $('em-view').attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>:host { all: initial; display: block; overflow: auto; } a { pointer-events: none; }</style>${html}`;
+}
+
 function composeEmail(r, mode, adding = 0, opts = {}) {
   emDraft = null;
   emAsk = { r, body: { reviewer_id: r.id, meeting_id: meeting.id, mode, adding } };
@@ -316,7 +324,7 @@ function composeEmail(r, mode, adding = 0, opts = {}) {
     || (mode === 'invite' ? `Assign ${adding} paper${adding > 1 ? 's' : ''} and send` : 'Send reminder');
   $('em-send').disabled = true;
   $('em-msg').hidden = true;
-  $('em-view').srcdoc = '<p style="font-family:sans-serif;color:#777;padding:16px">Loading the email…</p>';
+  emShow('<p style="font-family:sans-serif;color:#777;padding:16px;margin:0">Loading the email…</p>');
   $('em').returnValue = '';
   $('em').showModal();
   emPreview(true);
